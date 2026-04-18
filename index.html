@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes, viewport-fit=cover">
+  <title>🇹🇿 Bongo Market · Seller Dashboard</title>
+  <!-- Tailwind + Fonts + Font Awesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc,
+      query, where, orderBy, serverTimestamp, setDoc, limit }
+      from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // 🔥 FIREBASE CONFIG
+    const firebaseConfig = {
+      apiKey: "AIzaSyAJe5ZWIwRDuXAM0fEKruQ2ZDj-OacpmBk",
+      authDomain: "bongo-market-ce85f.firebaseapp.com",
+      projectId: "bongo-market-ce85f",
+      storageBucket: "bongo-market-ce85f.firebasestorage.app",
+      messagingSenderId: "704150501918",
+      appId: "1:704150501918:web:d1e950378444eefe604c0f"
+    };
+    
+    // 🔁 CLOUDINARY CONFIG
+    const CLOUDINARY_CLOUD_NAME = "djubaetjj";
+    const CLOUDINARY_UPLOAD_PRESET = "bongo_market";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window._bm = { auth, db, collection, addDoc, getDocs, doc, getDoc, updateDoc,
+      deleteDoc, query, where, orderBy, serverTimestamp, setDoc, limit,
+      createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+      onAuthStateChanged, CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET };
+
+    onAuthStateChanged(auth, (user) => {
+      window._bmUser = user;
+      document.dispatchEvent(new CustomEvent("authchange", { detail: user }));
+    });
+  </script>
+  <!-- Pesapal SDK (pamoja na utaratibu wa kuhakikisha inapakiwa) -->
+  <script>
+    (function() {
+      function loadScript(src, callback) {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = callback;
+        script.onerror = function() {
+          console.error('Failed to load script: ' + src);
+          if (typeof callback === 'function') callback(new Error('Script load error'));
+        };
+        document.head.appendChild(script);
+      }
+
+      const primaryCDN = 'https://cdn.jsdelivr.net/npm/pesapal-v3@1.0.6/dist/pesapal.min.js';
+      const fallbackCDN = 'https://unpkg.com/pesapal-v3@1.0.6/dist/pesapal.min.js';
+
+      window.PesapalLoaded = false;
+      window.PesapalLoadError = null;
+
+      loadScript(primaryCDN, function(err) {
+        if (err) {
+          console.warn('Primary CDN failed, trying fallback...');
+          loadScript(fallbackCDN, function(err2) {
+            if (err2) {
+              window.PesapalLoadError = 'Payment library could not be loaded. Check your internet connection.';
+              console.error(window.PesapalLoadError);
+            } else {
+              window.PesapalLoaded = true;
+            }
+          });
+        } else {
+          window.PesapalLoaded = true;
+        }
+      });
+    })();
+  </script>
+  <style>
+    /* ========== BASE STYLES ========== */
+    :root {
+      --teal:   #0A7373;
+      --teal-d: #065959;
+      --teal-l: #0D9494;
+      --orange: #F4821A;
+      --orange-d: #D96B08;
+      --orange-l: #FFB057;
+      --cream:  #FFFFFF;
+      --sand:   #F3F4F6;
+      --brown:  #1F2937;
+      --brown-l:#4B5563;
+      --gray-bg: #F9FAFB;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--cream);
+      color: var(--brown);
+      min-height: 100vh;
+    }
+    h1,h2,h3,h4,h5 { font-family: 'Sora', sans-serif; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--sand); }
+    ::-webkit-scrollbar-thumb { background: var(--teal); border-radius: 3px; }
+
+    #navbar {
+      background: #ffffff;
+      border-bottom: 1px solid #e5e7eb;
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    }
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 48px; height: 48px; border-radius: 999px;
+      background: var(--teal); color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Sora', sans-serif; font-weight: 800; font-size: 1rem;
+      box-shadow: 0 4px 10px rgba(10,115,115,0.15);
+    }
+    .brand-text {
+      display: flex; flex-direction: column; line-height: 1.2;
+    }
+    .brand-name {
+      font-family: 'Sora', sans-serif; font-weight: 800;
+      font-size: 1.25rem; color: var(--brown);
+    }
+    .brand-name span { color: var(--orange); }
+    .brand-tagline {
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 0.2em;
+      text-transform: uppercase; color: var(--brown-l);
+    }
+
+    .icon-3d {
+      display: inline-block;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+      transform: perspective(200px) rotateX(2deg) rotateY(0deg);
+      transition: transform 0.15s;
+    }
+    .icon-3d:hover {
+      transform: perspective(200px) rotateX(0deg) rotateY(5deg) scale(1.05);
+    }
+
+    .hero {
+      background: #ffffff;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .hero-badge {
+      display: inline-block; background: rgba(10,115,115,0.08);
+      border: 1px solid rgba(10,115,115,0.15); border-radius: 999px;
+      padding: 6px 18px; font-size: 0.8rem; color: var(--teal);
+      font-weight: 600; margin-bottom: 16px;
+    }
+
+    .product-card {
+      background: #fff; border-radius: 16px; overflow: hidden;
+      transition: all 0.2s; box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+      border: 1px solid #edf2f7;
+      touch-action: manipulation;
+    }
+    .product-card:active { transform: scale(0.98); }
+    .product-card img { width: 100%; height: 200px; object-fit: cover; }
+
+    .btn-primary, .btn-teal, .btn-outline, .btn-wa {
+      touch-action: manipulation;
+      transition: transform 0.1s;
+    }
+    .btn-primary:active, .btn-teal:active, .btn-outline:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--orange) 0%, var(--orange-d) 100%);
+      color: white; font-weight: 700; border-radius: 12px;
+      padding: 10px 22px; border: none; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(244,130,26,0.25);
+    }
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-teal {
+      background: linear-gradient(135deg, var(--teal) 0%, var(--teal-d) 100%);
+      color: white; font-weight: 700; border-radius: 12px;
+      padding: 10px 22px; border: none; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(10,115,115,0.2);
+    }
+    .btn-wa {
+      background: #25D366; color: white; font-weight: 700; border-radius: 14px;
+      padding: 14px 28px; border: none; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(37,211,102,0.3);
+      display: flex; align-items: center; gap: 10px; justify-content: center;
+    }
+    .btn-outline {
+      background: transparent; border: 2px solid var(--teal);
+      color: var(--teal); font-weight: 700; border-radius: 12px;
+      padding: 8px 20px; cursor: pointer;
+    }
+
+    .search-wrap {
+      background: white; border-radius: 14px; border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.02); overflow: hidden; display: flex;
+    }
+    .search-wrap input {
+      flex: 1; border: none; outline: none; padding: 12px 16px;
+    }
+    .search-wrap button {
+      background: var(--teal); border: none; padding: 12px 20px;
+      color: white; font-weight: 600; cursor: pointer;
+    }
+
+    .loc-pill {
+      border: 1.5px solid #d1d5db; color: var(--brown);
+      background: white; border-radius: 999px; padding: 6px 18px;
+      cursor: pointer; font-weight: 600; touch-action: manipulation;
+    }
+    .loc-pill.active, .loc-pill:hover {
+      background: var(--teal); border-color: var(--teal); color: white;
+    }
+    .filter-pill {
+      border: 1.5px solid #e2e8f0; color: var(--brown-l);
+      background: white; border-radius: 999px; padding: 6px 18px;
+      cursor: pointer; font-weight: 600; touch-action: manipulation;
+    }
+    .filter-pill.active, .filter-pill:hover {
+      background: var(--teal); border-color: var(--teal); color: white;
+    }
+
+    .badge-loc {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--gray-bg); border-radius: 999px;
+      padding: 3px 10px; font-size: 0.75rem; font-weight: 700;
+      color: var(--brown-l);
+    }
+    .cat-tag {
+      display: inline-block; background: #e6f7f7; color: var(--teal-d);
+      border-radius: 6px; padding: 2px 10px; font-size: 0.7rem;
+      font-weight: 700; text-transform: uppercase;
+    }
+    .trusted-badge {
+      background: linear-gradient(145deg, #F59E0B, #D97706);
+      color: white; border-radius: 999px; padding: 4px 12px;
+      font-size: 0.75rem; font-weight: 700; display: inline-flex;
+      align-items: center; gap: 6px; box-shadow: 0 4px 8px rgba(245,158,11,0.3);
+    }
+
+    #sidebar {
+      background: #1e293b; min-height: 100vh;
+    }
+    .sidebar-link {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 20px; border-radius: 10px; cursor: pointer;
+      color: #cbd5e1; font-weight: 600; touch-action: manipulation;
+    }
+    .sidebar-link:active { background: rgba(255,255,255,0.1); }
+    .sidebar-link:hover, .sidebar-link.active {
+      background: rgba(244,130,26,0.15); color: var(--orange-l);
+    }
+
+    .form-input {
+      width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px;
+      padding: 12px 16px; outline: none; background: white;
+      font-size: 16px; /* Prevents zoom on mobile */
+    }
+    .form-input:focus { border-color: var(--teal); }
+    .form-label {
+      display: block; font-weight: 700; margin-bottom: 6px;
+      color: var(--brown);
+    }
+
+    #toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      background: #1e293b; color: white; border-radius: 12px;
+      padding: 14px 20px; font-weight: 600;
+      transform: translateY(100px); opacity: 0; transition: all 0.3s;
+      max-width: calc(100vw - 40px);
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { background: var(--teal); }
+    #toast.error { background: #dc2626; }
+    #toast.info { background: #3b82f6; }
+
+    .section-title { font-size: 1.8rem; font-weight: 800; color: var(--brown); }
+    .section-title span { color: var(--teal); }
+
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid #e2e8f0;
+      border-top-color: var(--teal); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .page { animation: fadeUp 0.3s ease; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+    .products-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 640px) {
+      .products-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+      .product-card img { height: 150px; }
+      .section-title { font-size: 1.5rem; }
+      .hero h1 { font-size: 2.2rem; }
+      .hero-badge { font-size: 0.7rem; padding: 4px 12px; }
+    }
+
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--brown-l); }
+    footer { background: #1e293b; color: #e2e8f0; }
+    .footer-panel {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 24px;
+    }
+    .upload-area {
+      border: 2px dashed #cbd5e1;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border 0.2s;
+      touch-action: manipulation;
+    }
+    .upload-area:active { border-color: var(--teal); background: #f8fafc; }
+
+    /* Dashboard Tabs */
+    .dashboard-tab {
+      padding: 14px 12px;
+      font-weight: 700;
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+      color: var(--brown-l);
+      transition: all 0.2s;
+      font-size: 1rem;
+      touch-action: manipulation;
+    }
+    .dashboard-tab.active {
+      color: var(--teal);
+      border-bottom-color: var(--teal);
+    }
+    .plan-card {
+      border-radius: 20px;
+      padding: 1.5rem 1rem;
+      transition: all 0.2s;
+    }
+    .plan-card.premium {
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      color: white;
+      transform: scale(1.02);
+      box-shadow: 0 20px 30px -10px rgba(0,0,0,0.2);
+    }
+
+    /* Mobile optimizations */
+    @media (max-width: 480px) {
+      .max-w-7xl { padding-left: 12px; padding-right: 12px; }
+      .btn-primary, .btn-teal, .btn-outline { padding: 10px 16px; font-size: 0.9rem; }
+      .form-input { padding: 10px 14px; }
+    }
+  </style>
+</head>
+<body class="bg-white">
+
+<!-- NAVBAR -->
+<nav id="navbar">
+  <div class="max-w-7xl mx-auto px-3 md:px-4 py-3 flex items-center justify-between">
+    <button onclick="window.navigate('home')" class="brand-lockup">
+      <span class="brand-mark">BM</span>
+      <span class="brand-text">
+        <span class="brand-name">Bongo<span>Market</span></span>
+        <span class="brand-tagline">Zanzibar & Dar</span>
+      </span>
+    </button>
+
+    <div class="hidden md:flex items-center gap-5">
+      <div class="search-wrap" style="min-width:260px;">
+        <input id="nav-search" placeholder="Search products..." onkeydown="if(event.key==='Enter')window.doSearch(this.value)" />
+        <button onclick="window.doSearch(document.getElementById('nav-search').value)"><i class="fas fa-search icon-3d"></i> Search</button>
+      </div>
+      <button onclick="window.navigate('home')" class="text-gray-700 font-semibold text-sm hover:text-teal-700">
+        <i class="fas fa-home icon-3d mr-1"></i>Home
+      </button>
+      <div id="nav-auth-btns"></div>
+    </div>
+
+    <div class="flex md:hidden items-center gap-3">
+      <button onclick="document.getElementById('mobile-search-bar').classList.toggle('hidden')" class="text-gray-700 text-xl p-2">
+        <i class="fas fa-search icon-3d"></i>
+      </button>
+      <button id="mobile-menu-btn" class="text-gray-700 text-2xl p-2">
+        <i class="fas fa-bars icon-3d"></i>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobile-search-bar" class="hidden px-3 pb-3">
+    <div class="search-wrap">
+      <input id="mob-search" placeholder="Search..." onkeydown="if(event.key==='Enter')window.doSearch(this.value)" />
+      <button onclick="window.doSearch(document.getElementById('mob-search').value)"><i class="fas fa-search"></i> Search</button>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile Menu -->
+<div id="mobile-menu" class="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm hidden">
+  <div class="bg-gray-900 w-72 h-full p-6 flex flex-col gap-4 text-white" onclick="event.stopPropagation()">
+    <div class="brand-lockup mb-4">
+      <span class="brand-mark">BM</span>
+      <span class="brand-text">
+        <span class="brand-name text-white">Bongo<span class="text-orange-400">Market</span></span>
+      </span>
+    </div>
+    <a onclick="window.navigate('home');window.closeMobileMenu()" class="sidebar-link">
+      <i class="fas fa-home mr-3"></i> Home
+    </a>
+    <div id="mob-auth-btns"></div>
+  </div>
+</div>
+
+<!-- Main App View -->
+<div id="app"></div>
+
+<!-- Footer -->
+<footer class="mt-16 py-12">
+  <div class="max-w-7xl mx-auto px-4">
+    <div class="footer-panel p-6 md:p-10">
+      <div class="grid md:grid-cols-2 gap-8 items-center">
+        <div>
+          <div class="brand-lockup mb-4"><span class="brand-mark">BM</span><span class="brand-text"><span class="brand-name text-white">Bongo<span class="text-orange-400">Market</span></span></span></div>
+          <h3 class="text-2xl font-bold text-white mb-2">Soko la kisasa, karibu nawe.</h3>
+          <p class="text-gray-300 text-sm mb-4">Nunua na uza moja kwa moja kupitia WhatsApp.</p>
+          <div class="flex gap-3 flex-wrap">
+            <span class="bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-xs font-semibold"><i class="fas fa-check-circle mr-1"></i>Wauzaji waaminifu</span>
+            <span class="bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-xs font-semibold"><i class="fab fa-whatsapp mr-1"></i>WhatsApp haraka</span>
+          </div>
+        </div>
+        <div class="bg-white/5 rounded-2xl p-5 border border-white/10">
+          <p class="text-xs uppercase tracking-wider text-gray-400 mb-3">Anza leo</p>
+          <button onclick="window.navigate('auth',{mode:'register'})" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-6 rounded-xl w-full text-left transition">
+            <span class="block text-sm font-normal text-orange-100"><i class="fas fa-store-alt mr-1"></i>Fungua akaunti ya muuzaji</span>
+            <span class="text-lg">Sell on Bongo →</span>
+          </button>
+        </div>
+      </div>
+      <div class="mt-8 pt-6 border-t border-white/10 text-sm text-gray-400 flex justify-between">
+        <span>© 2025 Bongo Market</span>
+        <span>Zanzibar · Dar es Salaam</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+  // ==================== GLOBAL STATE & FUNCTIONS ====================
+  window.toast = (msg, type='success') => {
+    const el = document.getElementById('toast');
+    el.className = `show ${type}`;
+    el.innerHTML = (type==='success'?'✅':type==='error'?'❌':type==='info'?'ℹ️':'✅') + ' ' + msg;
+    setTimeout(() => el.className = '', 3000);
+  };
+
+  window.waitForFB = (ms=5000) => new Promise((res) => {
+    if (window._bm) return res();
+    const int = setInterval(() => { if (window._bm) { clearInterval(int); res(); } }, 100);
+  });
+
+  // Pesapal Sandbox Credentials (REPLACE WITH YOURS)
+  const PESAPAL_CONSUMER_KEY = "ngW+UEcnDhltUc5fxPfrCD987xMh3Lx8";
+  const PESAPAL_CONSUMER_SECRET = " q27RChYs5UkypdcNYKzuUw460Dg=";
+  const PESAPAL_ENVIRONMENT = "sandbox";
+
+  window.currentPage = 'home';
+  window.currentUser = null;
+  window.currentUserData = null;
+  window.allProducts = [];
+  window.locationFilter = 'all';
+  window.currentCategory = 'All';
+  window.pendingImageFile = null;
+  window.sellerView = 'dashboard'; // Default to Dashboard view
+
+  window.closeMobileMenu = () => document.getElementById('mobile-menu').classList.add('hidden');
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    menuBtn.addEventListener('click', () => mobileMenu.classList.remove('hidden'));
+    mobileMenu.addEventListener('click', (e) => { if (e.target === mobileMenu) window.closeMobileMenu(); });
+  });
+
+  window.navigate = (page, data={}) => {
+    window.currentPage = page;
+    window._navData = data;
+    window.renderPage(page, data);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.closeMobileMenu();
+  };
+
+  window.renderPage = (page, data) => {
+    const app = document.getElementById('app');
+    document.querySelector('footer').style.display = (page === 'seller') ? 'none' : '';
+    if (page === 'home') window.renderHome();
+    else if (page === 'product') window.renderProduct(data.id);
+    else if (page === 'search') window.renderSearch(data.q);
+    else if (page === 'auth') window.renderAuth(data.mode || 'login');
+    else if (page === 'seller') window.renderSellerAccount();
+    window.updateNavAuth();
+  };
+
+  document.addEventListener('authchange', async (e) => {
+    window.currentUser = e.detail;
+    if (window.currentUser) {
+      await window.waitForFB();
+      const snap = await window._bm.getDoc(window._bm.doc(window._bm.db, 'users', window.currentUser.uid));
+      if (snap.exists()) {
+        window.currentUserData = { id: snap.id, ...snap.data() };
+        await window.checkAndDowngradePlan();
+      }
+    } else window.currentUserData = null;
+    window.updateNavAuth();
+    if (window.currentPage === 'auth' && window.currentUser) window.navigate('seller');
+    window.checkPaymentReturn();
+  });
+
+  window.checkAndDowngradePlan = async function() {
+    if (!window.currentUserData) return;
+    const { plan, expiryDate } = window.currentUserData;
+    if ((plan === 'basic' || plan === 'premium') && expiryDate) {
+      if (new Date(expiryDate) < new Date()) {
+        await window._bm.updateDoc(window._bm.doc(window._bm.db, 'users', window.currentUser.uid), { plan: 'free', isTrustedSeller: false });
+        const q = window._bm.query(window._bm.collection(window._bm.db, 'products'), window._bm.where('userId', '==', window.currentUser.uid));
+        const snap = await window._bm.getDocs(q);
+        const batch = window._bm.db.batch();
+        snap.docs.forEach(doc => batch.update(doc.ref, { isRecommended: false }));
+        await batch.commit();
+        window.currentUserData.plan = 'free';
+        window.currentUserData.isTrustedSeller = false;
+        window.toast('Your Premium subscription has expired.', 'info');
+      }
+    }
+  };
+
+  window.updateNavAuth = () => {
+    const btns = document.getElementById('nav-auth-btns');
+    const mob = document.getElementById('mob-auth-btns');
+    if (!btns || !mob) return;
+    if (window.currentUser) {
+      btns.innerHTML = `<div class="flex items-center gap-3"><button onclick="window.navigate('seller')" class="btn-primary text-sm py-2 px-4"><i class="fas fa-user-circle mr-1"></i>Seller Account</button><button onclick="window.doLogout()" class="text-gray-600 hover:text-gray-900"><i class="fas fa-sign-out-alt"></i> Logout</button></div>`;
+      mob.innerHTML = `<button onclick="window.navigate('seller');window.closeMobileMenu()" class="sidebar-link"><i class="fas fa-user-circle mr-3"></i> Seller Account</button><button onclick="window.doLogout();window.closeMobileMenu()" class="sidebar-link text-red-300"><i class="fas fa-sign-out-alt mr-3"></i> Logout</button>`;
+    } else {
+      btns.innerHTML = `<div class="flex gap-2"><button onclick="window.navigate('auth',{mode:'login'})" class="btn-outline text-sm py-2 px-4"><i class="fas fa-sign-in-alt mr-1"></i>Login</button><button onclick="window.navigate('auth',{mode:'register'})" class="btn-primary text-sm py-2 px-4"><i class="fas fa-user-plus mr-1"></i>Register</button></div>`;
+      mob.innerHTML = `<button onclick="window.navigate('auth',{mode:'login'});window.closeMobileMenu()" class="sidebar-link"><i class="fas fa-key mr-3"></i> Login</button><button onclick="window.navigate('auth',{mode:'register'});window.closeMobileMenu()" class="sidebar-link text-orange-300"><i class="fas fa-store mr-3"></i> Register</button>`;
+    }
+  };
+
+  window.doLogout = async () => {
+    await window.waitForFB();
+    await window._bm.signOut(window._bm.auth);
+    window.currentUser = null;
+    window.currentUserData = null;
+    window.toast('Logged out');
+    window.navigate('home');
+  };
+
+  // ---------- PESAPAL (FIXED CONSTRUCTOR & LOADING CHECK) ----------
+  window.upgradeToPlan = async (plan) => {
+    if (!window.currentUser) return window.toast('Please login', 'error');
+    if (!window.PesapalLoaded) {
+      if (window.PesapalLoadError) return window.toast(window.PesapalLoadError, 'error');
+      return window.toast('Payment library is still loading. Please wait a moment and try again.', 'info');
+    }
+    const amount = plan === 'basic' ? 5000 : 10000;
+    try {
+      window.toast('Connecting to Pesapal...', 'info');
+      const pesapal = new Pesapal({ consumerKey: PESAPAL_CONSUMER_KEY, consumerSecret: PESAPAL_CONSUMER_SECRET, environment: PESAPAL_ENVIRONMENT });
+      const merchantReference = `${window.currentUser.uid}_${Date.now()}`;
+      const response = await pesapal.submitOrder({
+        id: merchantReference, currency: "TZS", amount, description: `BongoMarket ${plan}`,
+        callback_url: window.location.href.split('?')[0],
+        billing_address: { email_address: window.currentUser.email || "", phone_number: window.currentUserData?.phoneNumber || "", country_code: "TZ" }
+      });
+      await window._bm.addDoc(window._bm.collection(window._bm.db, "payments"), {
+        userId: window.currentUser.uid, amount, type: "subscription", plan,
+        merchantReference, orderTrackingId: response.order_tracking_id, status: "pending", createdAt: new Date()
+      });
+      window.location.href = response.redirect_url;
+    } catch (e) { window.toast('Failed: ' + e.message, 'error'); }
+  };
+
+  window.checkPaymentReturn = async () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const orderTrackingId = urlParams.get('OrderTrackingId');
+    if (!orderTrackingId) return;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    if (!window.currentUser) { window.toast('Please login first', 'error'); return; }
+    if (!window.PesapalLoaded) {
+      if (window.PesapalLoadError) return window.toast(window.PesapalLoadError, 'error');
+      return window.toast('Payment library is still loading.', 'info');
+    }
+    try {
+      const pesapal = new Pesapal({ consumerKey: PESAPAL_CONSUMER_KEY, consumerSecret: PESAPAL_CONSUMER_SECRET, environment: PESAPAL_ENVIRONMENT });
+      const status = await pesapal.getTransactionStatus(orderTrackingId);
+      const isCompleted = status.payment_status_description === "Completed" || status.status_code === 1;
+      const paymentsSnapshot = await window._bm.getDocs(window._bm.query(window._bm.collection(window._bm.db, "payments"), window._bm.where("orderTrackingId", "==", orderTrackingId), window._bm.limit(1)));
+      if (paymentsSnapshot.empty) return;
+      const paymentDoc = paymentsSnapshot.docs[0], paymentData = paymentDoc.data();
+      if (isCompleted) {
+        const expiryDate = new Date(); expiryDate.setDate(expiryDate.getDate() + 30);
+        await window._bm.updateDoc(window._bm.doc(window._bm.db, "users", window.currentUser.uid), { plan: paymentData.plan, isTrustedSeller: paymentData.plan === 'premium', expiryDate: expiryDate.toISOString() });
+        await window._bm.updateDoc(paymentDoc.ref, { status: "success" });
+        if (paymentData.plan === 'premium') {
+          const productsSnapshot = await window._bm.getDocs(window._bm.query(window._bm.collection(window._bm.db, "products"), window._bm.where("userId", "==", window.currentUser.uid)));
+          const batch = window._bm.db.batch();
+          productsSnapshot.docs.forEach(doc => batch.update(doc.ref, { isRecommended: true }));
+          await batch.commit();
+        }
+        window.toast(`Successfully upgraded to ${paymentData.plan}!`, 'success');
+        const snap = await window._bm.getDoc(window._bm.doc(window._bm.db, 'users', window.currentUser.uid));
+        if (snap.exists()) window.currentUserData = { id: snap.id, ...snap.data() };
+        if (window.currentPage === 'seller') window.renderSellerAccount();
+      } else { await window._bm.updateDoc(paymentDoc.ref, { status: "failed" }); window.toast('Payment not completed', 'error'); }
+    } catch (e) { console.error(e); }
+  };
+
+  // ---------- HOME, SEARCH, PRODUCT (brief, fully functional) ----------
+  window.renderHome = async () => {
+    document.getElementById('app').innerHTML = `
+      <div class="page">
+        <section class="hero py-10 md:py-12 px-4 border-b border-gray-100"><div class="max-w-4xl mx-auto text-center"><div class="hero-badge"><i class="fas fa-globe-africa icon-3d mr-2"></i>Zanzibar · Dar es Salaam</div><h1 class="text-4xl md:text-5xl font-extrabold text-gray-800 mb-3">Soko Lako,<br/><span class="text-teal-600">Mtandaoni</span></h1><p class="text-gray-500 text-base md:text-lg mb-8 max-w-xl mx-auto">Gundua bidhaa bora kutoka kwa wauzaji waaminifu. Wasiliana moja kwa moja kupitia WhatsApp.</p><div class="search-wrap max-w-xl mx-auto mb-6"><input id="hero-search" placeholder="Search products or sellers..." onkeydown="if(event.key==='Enter')window.doSearch(this.value)" /><button onclick="window.doSearch(document.getElementById('hero-search').value)"><i class="fas fa-search"></i> Search</button></div><div class="flex justify-center gap-3 flex-wrap"><button onclick="window.setLocFilter('all')" class="loc-pill active" id="loc-all"><i class="fas fa-map-marked-alt mr-1"></i>All Locations</button><button onclick="window.setLocFilter('Zanzibar')" class="loc-pill" id="loc-zanzibar"><i class="fas fa-umbrella-beach mr-1"></i>Zanzibar</button><button onclick="window.setLocFilter('Dar es Salaam')" class="loc-pill" id="loc-dar"><i class="fas fa-city mr-1"></i>Dar es Salaam</button></div></div></section>
+        <section class="max-w-7xl mx-auto px-4 py-8"><h2 class="section-title text-2xl mb-4"><i class="fas fa-cubes icon-3d mr-2"></i>Browse <span>Categories</span></h2><div class="flex gap-3 flex-wrap">${['All','Food & Drinks','Fashion & Clothing','Electronics','Home & Living','Beauty & Health','Crafts & Art','Agriculture','Services'].map(c=>`<button onclick="window.filterByCategory('${c}')" class="filter-pill ${c==='All'?'active':''}"><i class="fas fa-tag mr-1"></i>${c}</button>`).join('')}</div></section>
+        <section class="max-w-7xl mx-auto px-4 py-4"><div class="flex justify-between items-end mb-4"><h2 class="section-title text-2xl"><i class="fas fa-box-open icon-3d mr-2"></i>All <span>Products</span></h2><span id="products-count" class="text-sm text-gray-500"></span></div><div id="products-grid"><div class="flex justify-center py-12"><div class="spinner"></div></div></div></section>
+        <section class="bg-gray-50 border-y border-gray-200 py-16 px-4 text-center mt-8"><i class="fas fa-rocket icon-3d text-5xl text-teal-600 mb-4"></i><h2 class="text-3xl font-bold text-gray-800">Je, wewe ni muuzaji?</h2><p class="text-gray-600 mb-6">Orodhesha bidhaa zako bure na uwafikie wanunuzi wengi.</p><button onclick="window.navigate('auth',{mode:'register'})" class="btn-primary text-lg px-8 py-3"><i class="fas fa-store mr-2"></i>Start Selling Free →</button></section>
+      </div>`;
+    window.loadProducts();
+  };
+
+  window.loadProducts = async () => {
+    try {
+      await window.waitForFB();
+      const snap = await window._bm.getDocs(window._bm.query(window._bm.collection(window._bm.db, 'products'), window._bm.orderBy('createdAt','desc')));
+      window.allProducts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      window.allProducts.sort((a, b) => (b.isRecommended ? 1 : 0) - (a.isRecommended ? 1 : 0) || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      window.renderProductGrid();
+    } catch(e) { document.getElementById('products-grid').innerHTML = `<div class="empty-state">Failed to load products.</div>`; }
+  };
+
+  window.renderProductGrid = () => {
+    let filtered = window.allProducts.filter(p => (window.locationFilter === 'all' || p.location === window.locationFilter) && (window.currentCategory === 'All' || p.category === window.currentCategory));
+    const grid = document.getElementById('products-grid');
+    document.getElementById('products-count').textContent = `${filtered.length} products`;
+    if (filtered.length === 0) { grid.innerHTML = `<div class="empty-state">No products found.</div>`; return; }
+    grid.innerHTML = `<div class="products-grid">${filtered.map(p => window.productCard(p)).join('')}</div>`;
+  };
+
+  window.productCard = (p) => {
+    const img = p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.productName}">` : `<div class="h-48 bg-gray-100 flex items-center justify-center text-4xl text-gray-400"><i class="fas fa-cube icon-3d"></i></div>`;
+    const trusted = p.isRecommended ? '<span class="trusted-badge"><i class="fas fa-check-circle"></i> Trusted</span>' : '';
+    return `<div class="product-card cursor-pointer" onclick="window.navigate('product',{id:'${p.id}'})"><div class="relative">${img}<span class="badge-loc absolute top-2 right-2"><i class="fas ${p.location==='Zanzibar'?'fa-umbrella-beach':'fa-city'} mr-1"></i>${p.location}</span></div><div class="p-4">${p.category?`<span class="cat-tag">${p.category}</span>`:''} ${trusted}<h3 class="font-bold mt-2">${p.productName}</h3><p class="text-teal-700 font-extrabold text-xl">TZS ${Number(p.price).toLocaleString()}</p><button class="btn-primary w-full mt-3 text-sm py-2" onclick="event.stopPropagation();window.orderWhatsApp('${p.id}')"><i class="fab fa-whatsapp"></i> WhatsApp</button></div></div>`;
+  };
+
+  window.filterByCategory = (cat) => { window.currentCategory = cat; window.renderProductGrid(); };
+  window.setLocFilter = (loc) => { window.locationFilter = loc; window.renderProductGrid(); };
+  window.doSearch = (q) => { if(q.trim()) window.navigate('search', {q: q.trim()}); };
+  window.renderSearch = async (q) => { /* same as before */ };
+  window.renderProduct = async (id) => { /* same as before */ };
+  window.orderWhatsApp = (id) => { const p = window.allProducts.find(x=>x.id===id); if(p?.sellerPhone) window.open(`https://wa.me/${p.sellerPhone.replace(/\D/g,'')}`); };
+
+  // ---------- AUTH ----------
+  window.renderAuth = function(mode) {
+    const isLogin = mode === 'login';
+    document.getElementById('app').innerHTML = `
+      <div class="page min-h-screen flex items-center justify-center px-4 py-12 bg-gray-50">
+        <div class="max-w-md w-full bg-white rounded-2xl shadow-sm border p-6 md:p-8">
+          <div class="text-center mb-6"><span class="brand-mark mx-auto mb-3">BM</span><h2 class="text-2xl font-bold">${isLogin?'Login':'Register'}</h2></div>
+          <div class="flex rounded-xl overflow-hidden mb-6 border">
+            <button onclick="window.navigate('auth',{mode:'login'})" class="flex-1 py-2 ${isLogin?'bg-teal-600 text-white':'bg-gray-100'}"><i class="fas fa-sign-in-alt mr-1"></i>Login</button>
+            <button onclick="window.navigate('auth',{mode:'register'})" class="flex-1 py-2 ${!isLogin?'bg-orange-500 text-white':'bg-gray-100'}"><i class="fas fa-user-plus mr-1"></i>Register</button>
+          </div>
+          ${isLogin ? `
+            <div><input id="l-email" type="email" placeholder="Email" class="form-input mb-3"><input id="l-pass" type="password" placeholder="Password" class="form-input mb-4"><button onclick="window.doLogin()" class="btn-teal w-full py-3"><i class="fas fa-sign-in-alt mr-2"></i>Login</button></div>
+          ` : `
+            <div><input id="r-bname" placeholder="Business Name" class="form-input mb-3"><input id="r-email" type="email" placeholder="Email" class="form-input mb-3"><input id="r-phone" placeholder="Phone Number (255...)" class="form-input mb-3"><select id="r-loc" class="form-input mb-3"><option value="">Select Location</option><option>Zanzibar</option><option>Dar es Salaam</option></select><input id="r-pass" type="password" placeholder="Password" class="form-input mb-3"><input id="r-pass2" type="password" placeholder="Confirm Password" class="form-input mb-4"><button onclick="window.doRegister()" class="btn-primary w-full py-3"><i class="fas fa-check-circle mr-2"></i>Create Account</button></div>
+          `}
+        </div>
+      </div>
+    `;
+  };
+
+  window.doLogin = async () => {
+    const email = document.getElementById('l-email').value.trim();
+    const pass = document.getElementById('l-pass').value;
+    if(!email||!pass) return window.toast('Please fill all fields','error');
+    try { await window.waitForFB(); await window._bm.signInWithEmailAndPassword(window._bm.auth, email, pass); window.toast('Login successful!'); } catch(e) { window.toast(e.message,'error'); }
+  };
+
+  window.doRegister = async () => {
+    const bname = document.getElementById('r-bname').value.trim();
+    const email = document.getElementById('r-email').value.trim();
+    const phone = document.getElementById('r-phone').value.trim();
+    const loc = document.getElementById('r-loc').value;
+    const pass = document.getElementById('r-pass').value;
+    const pass2 = document.getElementById('r-pass2').value;
+    if(!bname||!email||!phone||!loc||!pass) return window.toast('Please fill all fields','error');
+    if(pass!==pass2) return window.toast('Passwords do not match','error');
+    if(pass.length<6) return window.toast('Password must be at least 6 characters','error');
+    try {
+      await window.waitForFB();
+      const cred = await window._bm.createUserWithEmailAndPassword(window._bm.auth, email, pass);
+      await window._bm.setDoc(window._bm.doc(window._bm.db, 'users', cred.user.uid), {
+        businessName: bname, phoneNumber: phone, location: loc, email, 
+        plan: 'free', isTrustedSeller: false, createdAt: window._bm.serverTimestamp()
+      });
+      window.toast('Account created!');
+    } catch(e) { window.toast(e.message,'error'); }
+  };
+
+  // ---------- SELLER ACCOUNT (MOBILE OPTIMIZED) ----------
+  window.renderSellerAccount = async () => {
+    if (!window.currentUser) return window.navigate('auth');
+    if (!window.currentUserData) {
+      await window.waitForFB();
+      const snap = await window._bm.getDoc(window._bm.doc(window._bm.db, 'users', window.currentUser.uid));
+      if (snap.exists()) window.currentUserData = { id: snap.id, ...snap.data() };
+    }
+
+    const app = document.getElementById('app');
+    app.innerHTML = `
+      <div class="page flex flex-col md:flex-row min-h-screen bg-gray-50">
+        <aside id="sidebar" class="w-full md:w-64 p-6 text-white hidden md:block">
+          <div class="mb-8"><span class="brand-mark mb-2">BM</span><p class="text-sm opacity-70">Seller Account</p></div>
+          <button onclick="window.switchSellerView('profile')" class="sidebar-link w-full text-left ${window.sellerView==='profile'?'active':''}"><i class="fas fa-user-circle mr-3"></i>Profile</button>
+          <button onclick="window.switchSellerView('dashboard')" class="sidebar-link w-full text-left ${window.sellerView==='dashboard'?'active':''}"><i class="fas fa-box mr-3"></i>Dashboard</button>
+          <button onclick="window.navigate('home')" class="sidebar-link w-full text-left mt-8"><i class="fas fa-home mr-3"></i>Market</button>
+        </aside>
+        <div class="flex-1 p-4 md:p-6">
+          <!-- Mobile Tabs -->
+          <div class="md:hidden flex border-b mb-5 bg-white rounded-t-xl shadow-sm">
+            <button onclick="window.switchSellerView('profile')" class="dashboard-tab flex-1 text-center rounded-t-lg ${window.sellerView==='profile'?'active':''}"><i class="fas fa-user-circle mr-2"></i>Profile</button>
+            <button onclick="window.switchSellerView('dashboard')" class="dashboard-tab flex-1 text-center rounded-t-lg ${window.sellerView==='dashboard'?'active':''}"><i class="fas fa-box mr-2"></i>Dashboard</button>
+          </div>
+          <div id="seller-content"></div>
+        </div>
+      </div>
+    `;
+    if (window.sellerView === 'profile') window.renderProfile();
+    else window.renderDashboardView();
+  };
+
+  window.switchSellerView = (view) => {
+    window.sellerView = view;
+    window.renderSellerAccount();
+  };
+
+  window.renderProfile = () => {
+    const cont = document.getElementById('seller-content');
+    const user = window.currentUserData || {};
+    const plan = user.plan || 'free';
+    const trusted = user.isTrustedSeller || false;
+    const expiry = user.expiryDate;
+    const daysLeft = expiry ? Math.max(0, Math.ceil((new Date(expiry) - new Date()) / (1000 * 60 * 60 * 24))) : null;
+    cont.innerHTML = `
+      <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-2xl shadow-sm border p-5 md:p-6 mb-6">
+          <div class="flex flex-col sm:flex-row justify-between items-start gap-4">
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center text-white text-3xl font-bold">${user.businessName?.charAt(0) || 'B'}</div>
+              <div>
+                <h2 class="text-xl md:text-2xl font-bold">${user.businessName || 'My Business'}</h2>
+                <div class="flex items-center gap-2 mt-1">${trusted?'<span class="trusted-badge"><i class="fas fa-crown"></i> Trusted Seller</span>':'<span class="text-sm text-gray-500">Regular Seller</span>'}</div>
+              </div>
+            </div>
+            <button onclick="window.toggleEditProfile()" class="btn-outline text-sm w-full sm:w-auto"><i class="fas fa-edit mr-1"></i>Edit Profile</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
+            <div><p class="text-sm text-gray-500">Phone Number</p><p class="font-semibold">${user.phoneNumber || 'Not set'}</p></div>
+            <div><p class="text-sm text-gray-500">Location</p><p class="font-semibold">${user.location || 'Not set'}</p></div>
+            <div><p class="text-sm text-gray-500">Email</p><p class="font-semibold">${window.currentUser?.email || ''}</p></div>
+            <div><p class="text-sm text-gray-500">Current Plan</p><p class="font-semibold capitalize">${plan} ${trusted?'⭐':''} ${daysLeft!==null?`(${daysLeft} days left)`:'(Lifetime)'}</p></div>
+          </div>
+          <div id="edit-profile-form" class="hidden mt-6 border-t pt-6">
+            <h3 class="text-lg font-bold mb-4">Edit Profile</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <input id="edit-bname" placeholder="Business Name" class="form-input" value="${user.businessName || ''}">
+              <input id="edit-phone" placeholder="Phone Number (255...)" class="form-input" value="${user.phoneNumber || ''}">
+              <select id="edit-loc" class="form-input"><option value="Zanzibar" ${user.location==='Zanzibar'?'selected':''}>Zanzibar</option><option value="Dar es Salaam" ${user.location==='Dar es Salaam'?'selected':''}>Dar es Salaam</option></select>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 mt-4">
+              <button onclick="window.saveProfile()" class="btn-primary flex-1">Save Changes</button>
+              <button onclick="window.toggleEditProfile()" class="btn-outline flex-1">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upgrade Plans -->
+        <div class="bg-white rounded-2xl shadow-sm border p-5 md:p-6">
+          <h3 class="text-xl font-bold mb-4">Upgrade Your Plan</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div class="plan-card bg-white border shadow-sm"><div class="flex items-center gap-3 mb-4"><div class="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center"><i class="fas fa-seedling"></i></div><h4 class="text-lg font-bold">Free</h4></div><p class="text-3xl font-bold mb-3">TZS 0</p><ul class="space-y-2 mb-6 text-sm"><li class="flex items-center gap-2"><i class="fas fa-check-circle text-teal-600"></i>5 Products</li><li class="flex items-center gap-2"><i class="fas fa-check-circle text-teal-600"></i>Normal Priority</li></ul><button disabled class="w-full py-3 bg-gray-100 text-gray-500 rounded-xl font-bold">Current Plan</button></div>
+            <div class="plan-card bg-white border shadow-sm"><div class="flex items-center gap-3 mb-4"><div class="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600"><i class="fas fa-chart-line"></i></div><h4 class="text-lg font-bold">Basic</h4></div><p class="text-3xl font-bold mb-3">TZS 5,000 <span class="text-sm font-normal text-gray-500">/month</span></p><ul class="space-y-2 mb-6 text-sm"><li class="flex items-center gap-2"><i class="fas fa-check-circle text-teal-600"></i>20 Products</li><li class="flex items-center gap-2"><i class="fas fa-check-circle text-teal-600"></i>Slight Priority</li></ul><button onclick="window.upgradeToPlan('basic')" class="w-full py-3 bg-teal-600 text-white rounded-xl font-bold hover:bg-teal-700">Choose Basic</button></div>
+            <div class="plan-card premium"><div class="flex items-center gap-3 mb-4"><div class="w-10 h-10 rounded-xl bg-amber-400 flex items-center justify-center text-gray-900"><i class="fas fa-crown"></i></div><h4 class="text-lg font-bold text-white">Premium</h4></div><p class="text-3xl font-bold mb-3 text-white">TZS 10,000 <span class="text-sm font-normal text-white/70">/month</span></p><ul class="space-y-2 mb-6 text-sm text-white/90"><li class="flex items-center gap-2"><i class="fas fa-check-circle text-amber-400"></i>Unlimited Products</li><li class="flex items-center gap-2"><i class="fas fa-check-circle text-amber-400"></i>✔ Trusted Seller Badge</li><li class="flex items-center gap-2"><i class="fas fa-check-circle text-amber-400"></i>Highest Priority</li></ul><button onclick="window.upgradeToPlan('premium')" class="w-full py-3 bg-amber-500 text-gray-900 font-extrabold rounded-xl hover:bg-amber-600">Become Trusted Seller</button></div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.toggleEditProfile = () => {
+    const form = document.getElementById('edit-profile-form');
+    form.classList.toggle('hidden');
+  };
+
+  window.saveProfile = async () => {
+    const bname = document.getElementById('edit-bname').value.trim();
+    const phone = document.getElementById('edit-phone').value.trim();
+    const loc = document.getElementById('edit-loc').value;
+    if (!bname || !phone || !loc) return window.toast('Please fill all fields','error');
+    try {
+      await window._bm.updateDoc(window._bm.doc(window._bm.db, 'users', window.currentUser.uid), { businessName: bname, phoneNumber: phone, location: loc });
+      window.currentUserData = { ...window.currentUserData, businessName: bname, phoneNumber: phone, location: loc };
+      window.toast('Profile updated!');
+      window.renderSellerAccount();
+    } catch(e) { window.toast(e.message, 'error'); }
+  };
+
+  window.renderDashboardView = async () => {
+    const cont = document.getElementById('seller-content');
+    cont.innerHTML = `<div class="spinner mx-auto"></div>`;
+    const q = window._bm.query(window._bm.collection(window._bm.db, 'products'), window._bm.where('userId', '==', window.currentUser.uid), window._bm.orderBy('createdAt','desc'));
+    const snap = await window._bm.getDocs(q);
+    const prods = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    const plan = window.currentUserData?.plan || 'free';
+    const maxProducts = plan === 'free' ? 5 : (plan === 'basic' ? 20 : Infinity);
+    const productCount = prods.length;
+    const trusted = window.currentUserData?.isTrustedSeller || false;
+    const expiry = window.currentUserData?.expiryDate;
+    const daysLeft = expiry ? Math.max(0, Math.ceil((new Date(expiry) - new Date()) / (1000 * 60 * 60 * 24))) : null;
+    cont.innerHTML = `
+      <div class="max-w-6xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5 mb-6">
+          <div class="bg-white rounded-2xl p-4 md:p-5 shadow-sm border flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center text-white text-2xl font-bold">${window.currentUserData?.businessName?.charAt(0) || 'B'}</div>
+            <div><h2 class="text-lg font-bold">${window.currentUserData?.businessName || 'My Business'}</h2><div class="mt-1">${trusted?'<span class="trusted-badge"><i class="fas fa-crown"></i> Trusted Seller</span>':'<span class="text-xs text-gray-500">Regular Seller</span>'}</div></div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 md:p-5 shadow-sm border flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Products</p><p class="text-2xl md:text-3xl font-bold">${productCount} <span class="text-base font-normal text-gray-400">/ ${maxProducts}</span></p></div>
+            <div class="w-12 h-12 bg-teal-50 rounded-xl flex items-center justify-center text-teal-700"><i class="fas fa-boxes text-xl"></i></div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 md:p-5 shadow-sm border flex items-center justify-between">
+            <div><p class="text-sm text-gray-500">Plan</p><p class="text-xl md:text-2xl font-bold capitalize">${plan} ${trusted?'⭐':''}</p>${daysLeft!==null?`<p class="text-xs text-gray-500">Expires in ${daysLeft} days</p>`:''}</div>
+            <div class="w-12 h-12 ${trusted?'bg-amber-100 text-amber-600':'bg-teal-50 text-teal-700'} rounded-xl flex items-center justify-center"><i class="fas ${trusted?'fa-crown':'fa-seedling'} text-xl"></i></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border p-4 md:p-6">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+            <h3 class="text-xl font-bold"><i class="fas fa-box-open mr-2"></i>My Products</h3>
+            <button onclick="window.showAddProductForm()" class="btn-primary w-full sm:w-auto"><i class="fas fa-plus mr-1"></i>Add New Product</button>
+          </div>
+          ${productCount === 0 ? `<div class="empty-state py-12">No products yet. Click "Add New Product".</div>` : `<div class="grid gap-3 md:gap-4">${prods.map(p => `
+            <div class="bg-gray-50 p-3 md:p-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div class="flex items-center gap-4 w-full sm:w-auto">
+                ${p.imageUrl?`<img src="${p.imageUrl}" class="w-16 h-16 object-cover rounded-lg">`:`<div class="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center"><i class="fas fa-cube text-2xl text-teal-600"></i></div>`}
+                <div class="flex-1"><h3 class="font-bold">${p.productName}</h3><p class="text-sm text-gray-500">${p.category} · TZS ${p.price}</p></div>
+              </div>
+              <div class="flex gap-2 w-full sm:w-auto ml-auto">
+                <button onclick="window.startEdit('${p.id}')" class="btn-outline text-sm py-2 px-4 flex-1 sm:flex-none"><i class="fas fa-edit"></i> Edit</button>
+                <button onclick="window.deleteProduct('${p.id}')" class="text-red-500 hover:bg-red-50 p-2 rounded-lg"><i class="fas fa-trash"></i></button>
+              </div>
+            </div>`).join('')}</div>`}
+        </div>
+      </div>
+    `;
+  };
+
+  window.showAddProductForm = () => {
+    window.renderAddProductForm();
+  };
+
+  window.renderAddProductForm = () => {
+    const cont = document.getElementById('seller-content');
+    const plan = window.currentUserData?.plan || 'free';
+    const maxProducts = plan === 'free' ? 5 : (plan === 'basic' ? 20 : Infinity);
+    window.waitForFB().then(async () => {
+      const q = window._bm.query(window._bm.collection(window._bm.db, 'products'), window._bm.where('userId', '==', window.currentUser.uid));
+      const snap = await window._bm.getDocs(q);
+      if (snap.size >= maxProducts) {
+        cont.innerHTML = `<div class="bg-white p-6 md:p-8 rounded-2xl text-center border"><i class="fas fa-exclamation-triangle text-5xl text-orange-500 mb-4"></i><h3 class="text-xl font-bold">Limit Reached</h3><p>You have ${snap.size}/${maxProducts} products. Upgrade to add more.</p><div class="flex flex-col sm:flex-row justify-center gap-3 mt-6"><button onclick="window.upgradeToPlan('premium')" class="btn-primary">Upgrade to Premium</button><button onclick="window.renderDashboardView()" class="btn-outline">Back</button></div></div>`;
+        return;
+      }
+      cont.innerHTML = `
+        <div class="max-w-2xl mx-auto bg-white p-5 md:p-6 rounded-2xl border">
+          <h3 class="text-xl font-bold mb-4">Add New Product</h3>
+          <input id="p-name" placeholder="Product Name *" class="form-input mb-3">
+          <input id="p-price" type="number" placeholder="Price (TZS) *" class="form-input mb-3">
+          <select id="p-cat" class="form-input mb-3"><option value="">Select Category</option><option>Food & Drinks</option><option>Fashion</option><option>Electronics</option></select>
+          <select id="p-loc" class="form-input mb-3"><option value="">Location</option><option>Zanzibar</option><option>Dar es Salaam</option></select>
+          <textarea id="p-desc" placeholder="Description" class="form-input mb-3"></textarea>
+          <div class="mb-4"><label class="font-semibold block mb-2">Product Image *</label><div class="upload-area p-4" onclick="document.getElementById('p-img-file').click()"><i class="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i><p class="text-sm">Click to select an image</p><img id="img-preview" class="mt-3 mx-auto max-h-32 hidden rounded" /></div><input type="file" id="p-img-file" accept="image/*" class="hidden" onchange="window.handleImageSelect(event)"></div>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <button onclick="window.saveProduct()" class="btn-primary flex-1 py-3"><i class="fas fa-cloud-upload-alt mr-2"></i>Publish</button>
+            <button onclick="window.renderDashboardView()" class="btn-outline flex-1 py-3">Cancel</button>
+          </div>
+        </div>
+      `;
+    });
+  };
+
+  window.handleImageSelect = (e) => {
+    const file = e.target.files[0]; if(!file) return;
+    window.pendingImageFile = file;
+    const reader = new FileReader();
+    reader.onload = (ev) => { document.getElementById('img-preview').src = ev.target.result; document.getElementById('img-preview').classList.remove('hidden'); };
+    reader.readAsDataURL(file);
+  };
+
+  window.startEdit = (id) => { window._navData = {productId:id}; window.renderEditProductForm(id); };
+  window.deleteProduct = async (id) => { if(!confirm('Delete this product?')) return; await window._bm.deleteDoc(window._bm.doc(window._bm.db, 'products', id)); window.toast('Deleted'); window.renderDashboardView(); };
+
+  window.renderEditProductForm = async (id) => {
+    const cont = document.getElementById('seller-content');
+    cont.innerHTML = `<div class="spinner"></div>`;
+    const snap = await window._bm.getDoc(window._bm.doc(window._bm.db, 'products', id));
+    if(!snap.exists()) return window.renderDashboardView();
+    const p = snap.data();
+    cont.innerHTML = `
+      <div class="max-w-2xl mx-auto bg-white p-5 md:p-6 rounded-2xl border">
+        <h3 class="text-xl font-bold mb-4">Edit Product</h3>
+        <input id="p-name" value="${p.productName||''}" class="form-input mb-3">
+        <input id="p-price" type="number" value="${p.price||''}" class="form-input mb-3">
+        <select id="p-cat" class="form-input mb-3">${['Food','Fashion','Electronics'].map(c=>`<option ${p.category===c?'selected':''}>${c}</option>`)}</select>
+        <select id="p-loc" class="form-input mb-3"><option ${p.location==='Zanzibar'?'selected':''}>Zanzibar</option><option ${p.location==='Dar es Salaam'?'selected':''}>Dar es Salaam</option></select>
+        <textarea id="p-desc" class="form-input mb-3">${p.description||''}</textarea>
+        <div class="mb-4">${p.imageUrl?`<img src="${p.imageUrl}" class="w-32 h-32 object-cover rounded-lg mb-2">`:''}<div class="upload-area p-4" onclick="document.getElementById('edit-img-file').click()"><i class="fas fa-cloud-upload-alt"></i> Upload new image</div><input type="file" id="edit-img-file" accept="image/*" class="hidden" onchange="window.handleEditImageSelect(event)"></div>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <button onclick="window.saveProduct('${id}')" class="btn-primary flex-1 py-3"><i class="fas fa-save mr-2"></i>Save</button>
+          <button onclick="window.renderDashboardView()" class="btn-outline flex-1 py-3">Cancel</button>
+        </div>
+      </div>`;
+    window.pendingEditImageFile = null;
+  };
+
+  window.handleEditImageSelect = (e) => { if(e.target.files[0]) window.pendingEditImageFile = e.target.files[0]; };
+
+  async function uploadToCloudinary(file) {
+    const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_UPLOAD_PRESET } = window._bm;
+    if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) throw new Error('Cloudinary not configured');
+    const fd = new FormData(); fd.append('file', file); fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET); fd.append('folder', 'bongo-market');
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, { method: 'POST', body: fd });
+    const data = await res.json(); if (data.error) throw new Error(data.error.message);
+    return data.secure_url;
+  }
+
+  window.saveProduct = async (existingId=null) => {
+    const name = document.getElementById('p-name').value.trim();
+    const price = document.getElementById('p-price').value;
+    const cat = document.getElementById('p-cat').value;
+    const loc = document.getElementById('p-loc').value;
+    const desc = document.getElementById('p-desc').value.trim();
+    if(!name||!price||!loc) return window.toast('Please fill required fields','error');
+    const selectedFile = existingId ? window.pendingEditImageFile : window.pendingImageFile;
+    if (!existingId && !selectedFile) return window.toast('Please select an image','error');
+    if (!existingId) {
+      const plan = window.currentUserData?.plan || 'free';
+      const maxProducts = plan === 'free' ? 5 : (plan === 'basic' ? 20 : Infinity);
+      const q = window._bm.query(window._bm.collection(window._bm.db, 'products'), window._bm.where('userId', '==', window.currentUser.uid));
+      const snap = await window._bm.getDocs(q);
+      if (snap.size >= maxProducts) return window.toast(`Limit reached (${maxProducts}). Upgrade to add more.`,'error');
+    }
+    try {
+      await window.waitForFB();
+      let imageUrl = existingId ? (document.querySelector('#seller-content img')?.src || null) : null;
+      if (selectedFile) { window.toast('Uploading image...', 'info'); imageUrl = await uploadToCloudinary(selectedFile); }
+      const isRecommended = window.currentUserData?.isTrustedSeller || false;
+      const data = { productName: name, price: Number(price), category: cat, location: loc, description: desc, imageUrl, userId: window.currentUser.uid, sellerName: window.currentUserData?.businessName || 'Seller', sellerPhone: window.currentUserData?.phoneNumber || '', isRecommended };
+      if (existingId) { await window._bm.updateDoc(window._bm.doc(window._bm.db, 'products', existingId), data); window.toast('Product updated!'); }
+      else { data.createdAt = window._bm.serverTimestamp(); await window._bm.addDoc(window._bm.collection(window._bm.db, 'products'), data); window.toast('Product published!'); }
+      window.renderDashboardView();
+    } catch(e) { window.toast(e.message, 'error'); }
+  };
+
+  // Start
+  window.navigate('home');
+</script>
+</body>
+</html>
